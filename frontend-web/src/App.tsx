@@ -1,5 +1,5 @@
 function App() {
-  return <>fewf</>;
+  return <div className="w-full h-screen">fewf</div>;
 }
 
 export default App;
