@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
+import { AUTH_TOKEN_LOCAL_STORAGE_KEY } from "../constants/localstorage-keys";
 
 interface AuthData {
   token: string;
@@ -18,10 +19,18 @@ interface SendMessageData {
   text: string;
 }
 
-interface SendMessageAck {
-  event: "messageSent";
-  data: Message;
-}
+type SendMessageAck = {
+  status: "ok" | "error";
+  message?: string;
+};
+
+type ClientToServerEvents = {
+  sendMessage: (
+    data: SendMessageData,
+    ack: (response: SendMessageAck) => void
+  ) => void;
+  joinRoom: (roomId: string) => void;
+};
 
 type SocketInstance = Socket<
   {
@@ -35,6 +44,11 @@ type SocketInstance = Socket<
     joinRoom: (roomId: string) => void;
   }
 >;
+type ServerToClientEvents = {
+  newMessage: (message: { id: string; text: string }) => void;
+};
+
+type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export function useSocket(serverUrl: string, authData?: AuthData) {
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -42,12 +56,10 @@ export function useSocket(serverUrl: string, authData?: AuthData) {
 
   useEffect(() => {
     if (!socketInstance.current) {
-      const token = authData?.token;
-
+      const token =
+        authData?.token || localStorage.getItem(AUTH_TOKEN_LOCAL_STORAGE_KEY);
       socketInstance.current = io(serverUrl, {
-        auth: {
-          token: token,
-        },
+        auth: { token },
         // reconnection: true,
         // reconnectionAttempts: 5,
         // reconnectionDelay: 1000,
@@ -55,7 +67,6 @@ export function useSocket(serverUrl: string, authData?: AuthData) {
 
       // Event listeners
       socketInstance.current.on("connect", () => {
-        console.log("Socket connected");
         setIsConnected(true);
       });
 
@@ -74,13 +85,24 @@ export function useSocket(serverUrl: string, authData?: AuthData) {
 
   // Function to send messages
   const sendMessage = useCallback(
-    (event: keyof SocketInstance["events"]["response"], data: any) => {
-      if (socketInstance.current && isConnected) {
-        // Type assertion for emit
-        (socketInstance.current as any).emit(event, data);
-      } else {
-        console.warn("Cannot send message: Socket is not connected.");
-      }
+    <T = any>(event: string, data: T): Promise<SendMessageAck> => {
+      return new Promise((resolve, reject) => {
+        const socket = socketInstance.current;
+
+        if (!socket) {
+          reject(new Error("Socket is not initialized"));
+          return;
+        }
+
+        if (!isConnected) {
+          reject(new Error("Socket is not connected"));
+          return;
+        }
+
+        socket.emit(event, data, (response) => {
+          resolve(response);
+        });
+      });
     },
     [isConnected]
   );

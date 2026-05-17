@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+.disabled-button-styles {
+  @apply disabled:bg-gray-300 disabled:text-gray-700 disabled:cursor-not-allowed;
+}
