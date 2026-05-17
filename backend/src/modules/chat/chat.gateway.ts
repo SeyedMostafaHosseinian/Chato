@@ -17,6 +17,7 @@ import { LoginDto } from './dtos/login.dto';
 import { SendMessageDto } from './dtos/send-message.dto';
 import jwt from 'jsonwebtoken';
 import { newChatDto } from './dtos/new-chat.dto';
+import { WsResponseDto } from './dtos/ws-response.dto';
 
 interface UserDataInterface {
   name: string;
@@ -53,26 +54,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   logger = new Logger();
 
   handleConnection(client: Socket) {
-    console.log(`Client connected: ${client.id}`);
-    this.logger.debug(['client handshake object', client.handshake]);
+    this.logger.verbose(`Client connected with this id: ${client.id}`);
     this.connectedClients.set(client.id, client.id);
-    const token = client.handshake.auth?.token;
-    if (token) {
-      const verifyUser = this.verifyToken(token, client);
-      if (verifyUser?.name) {
-        this.logger.verbose(
-          `user is authorized by name: ${verifyUser.name} and client id: ${client.id}`,
-        );
-        const user = this.users.get(verifyUser.name);
-        if (user) {
-          this.users.set(verifyUser.name, { ...user, isOnline: true });
-        }
-      }
-    }
   }
 
   handleDisconnect(client: Socket) {
-    console.log(`Client disconnected: ${client.id}`);
+    this.logger.verbose(`Client disconnected with this id: ${client.id}`);
     this.connectedClients.delete(client.id);
     const users = Array.from(this.users.values());
     const foundUser = users.find((user) => user.clientIds.includes(client.id));
@@ -96,11 +83,37 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     });
   }
 
+  @SubscribeMessage('check_auth')
+  handleReady(client: Socket) {
+    const token = client.handshake.auth?.token;
+    if (!token)
+      client.emit('authentication_state', { success: false, data: null });
+
+    const verifyUser = this.verifyToken(token, client);
+    const user = verifyUser?.name ? this.users.get(verifyUser.name) : null;
+    if (verifyUser?.name && user) {
+      this.logger.verbose(
+        `user is authorized by name: ${verifyUser.name} and client id: ${client.id}`,
+      );
+      this.users.set(verifyUser.name, { ...user, isOnline: true });
+      const userRooms = this.getUserRooms(user);
+      client.emit('authentication_state', {
+        success: true,
+        rooms: userRooms,
+      });
+    } else {
+      this.logger.verbose(`Client with id: [${client.id}] is Unauthorized!`);
+      client.emit('authentication_state', { success: false, data: null });
+    }
+  }
+
   @SubscribeMessage('login')
   handleLogin(
     client: Socket,
     payload: LoginDto,
-  ): { rooms: RoomInterface[]; auth: { token: string } } | HttpException {
+  ):
+    | WsResponseDto<{ rooms: RoomInterface[]; auth: { token: string } }>
+    | HttpException {
     const foundUser = this.users.get(payload.name);
 
     if (!foundUser)
@@ -114,7 +127,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       ),
     });
     const token = this.generateToken(foundUser);
-    return { rooms: this.getUserRooms(foundUser), auth: { token } };
+    return {
+      success: true,
+      status: 201,
+      message: 'Welcome!',
+      data: {
+        rooms: this.getUserRooms(foundUser),
+        auth: { token },
+      },
+    };
   }
 
   @SubscribeMessage('sendMessage')
@@ -161,7 +182,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   handleRegister(
     client: Socket,
     payload: LoginDto,
-  ): { rooms: RoomInterface[]; auth: { token: string } } | HttpException {
+  ):
+    | WsResponseDto<{ rooms: RoomInterface[]; auth: { token: string } }>
+    | HttpException {
+    this.logger.verbose({ message: 'payload in register', data: payload });
     const foundUser = this.users.has(payload.name);
     if (foundUser)
       return new ConflictException('user with this name already exist!');
@@ -173,7 +197,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     };
     this.users.set(payload.name, userData);
     const token = this.generateToken(userData);
-    return { rooms: this.getUserRooms(userData), auth: { token } };
+    return {
+      success: true,
+      status: 201,
+      message: 'Welcome!',
+      data: {
+        rooms: this.getUserRooms(userData),
+        auth: { token },
+      },
+    };
   }
 
   getUserRooms(targetUser: UserDataInterface) {
@@ -193,28 +225,25 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   private verifyToken(token: string, socket: Socket) {
     if (!token) {
-      this.logger.warn(
-        `Connection rejected: No token provided for socket ${socket.id}`,
-      );
-      socket.disconnect(true);
+      this.logger.warn(`No token provided for socket ${socket.id}`);
       return new UnauthorizedException('wrong credentials');
     }
 
     try {
-      const payload = jwt?.verify(token, {
-        key: JWT_SECRET_KEY,
-      }) as { name?: string; password?: string };
+      const payload = jwt?.verify(token, JWT_SECRET_KEY) as {
+        name?: string;
+        password?: string;
+      };
 
       if (payload.name)
         this.logger.log(
-          `Socket ${socket.id} authenticated successfully as ${payload?.name}`,
+          `Socket ${socket.id} authenticated successfully as ${payload?.name} but may user is not exits!`,
         );
       return payload;
     } catch (error) {
       this.logger.warn(
-        `Connection rejected: Invalid token for socket ${socket.id}. Error: ${error.message}`,
+        `Invalid token for socket ${socket.id}. Error: ${error.message}`,
       );
-      socket.disconnect(true);
       return null;
     }
   }
