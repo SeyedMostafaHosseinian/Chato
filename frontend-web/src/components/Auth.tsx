@@ -3,16 +3,12 @@ import { useForm } from "react-hook-form";
 import { useSocketContext } from "../contexts/socket/useSocketContext";
 import { AUTH_TOKEN_LOCAL_STORAGE_KEY } from "../constants/localstorage-keys";
 import { useNavigate } from "react-router-dom";
+import { useBoundStore } from "../store/store";
+import type { AuthResponse } from "../types/auth-response";
 
-interface AuthResponse {
-  data: {
-    rooms: [];
-    auth: { token: string };
-  };
-}
 export default function Auth() {
   const [type, setType] = useState<"Login" | "Register">("Login");
-
+  const { setUser, user } = useBoundStore();
   const inputStyles =
     "border border-gray-300 rounded-md h-10 outline-none p-2 text-gray-600";
   const { register, handleSubmit, formState } = useForm({ mode: "onChange" });
@@ -44,6 +40,8 @@ export default function Auth() {
     }
     setError(null);
     localStorage.setItem(AUTH_TOKEN_LOCAL_STORAGE_KEY, token);
+    const { user, rooms } = response.data;
+    setUser(user, rooms);
     navigate("/chat");
   }
 
@@ -51,6 +49,7 @@ export default function Auth() {
     <div className="w-full h-screen flex items-start justify-between">
       <div className="w-1/2 h-full bg-purple-500 flex items-center justify-center">
         <h2 className="text-white text-9xl font-bold">Chato</h2>
+        <span>{user.name}</span>
       </div>
       <div className="w-full flex h-full items-center justify-center">
         <form
