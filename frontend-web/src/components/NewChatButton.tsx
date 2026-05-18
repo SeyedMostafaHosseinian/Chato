@@ -1,0 +1,22 @@
+export default function NewChatButton() {
+  return (
+    <button className="cursor-pointer hover:bg-purple-100 p-2 rounded-md text-purple-600 transition-all active:opacity-80">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path>
+        <path d="M12 8v6"></path>
+        <path d="M9 11h6"></path>
+      </svg>
+    </button>
+  );
+}
