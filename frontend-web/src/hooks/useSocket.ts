@@ -52,10 +52,12 @@ type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export function useSocket(serverUrl: string, authData?: AuthData) {
   const [isConnected, setIsConnected] = useState<boolean>(false);
+  const [isConnecting, setIsConnecting] = useState(false);
   const socketInstance = useRef<SocketInstance | null>(null);
 
   useEffect(() => {
     if (!socketInstance.current) {
+      setIsConnecting(true);
       const token =
         authData?.token || localStorage.getItem(AUTH_TOKEN_LOCAL_STORAGE_KEY);
       socketInstance.current = io(serverUrl, {
@@ -68,11 +70,13 @@ export function useSocket(serverUrl: string, authData?: AuthData) {
       // Event listeners
       socketInstance.current.on("connect", () => {
         setIsConnected(true);
+        setIsConnecting(false);
       });
 
       socketInstance.current.on("disconnect", () => {
         console.log("Socket disconnected");
         setIsConnected(false);
+        setIsConnecting(false);
       });
 
       // Example: cleanup listeners on unmount
@@ -122,7 +126,13 @@ export function useSocket(serverUrl: string, authData?: AuthData) {
     []
   );
 
-  return { socket: socketInstance.current, isConnected, sendMessage, onEvent };
+  return {
+    socket: socketInstance.current,
+    isConnected,
+    sendMessage,
+    onEvent,
+    isConnecting,
+  };
 }
 
 export default useSocket;

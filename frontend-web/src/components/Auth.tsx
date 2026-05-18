@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useSocketContext } from "../contexts/useSocketContext";
+import { useSocketContext } from "../contexts/socket/useSocketContext";
 import { AUTH_TOKEN_LOCAL_STORAGE_KEY } from "../constants/localstorage-keys";
 import { useNavigate } from "react-router-dom";
 

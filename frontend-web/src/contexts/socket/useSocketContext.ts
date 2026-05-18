@@ -7,6 +7,7 @@ export const useSocketContext = (): {
   isConnected: boolean;
   onEvent: <T = any>(event: string, callback: (data: T) => void) => () => void;
   sendMessage: <T = any>(event: string, data: T) => Promise<any>;
+  isConnecting: boolean;
 } => {
   return useContext(SocketContext);
 };
