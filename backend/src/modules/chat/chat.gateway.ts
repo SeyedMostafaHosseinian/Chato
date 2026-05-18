@@ -48,6 +48,51 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   connectedClients = new Map<string, string>();
   rooms = new Map<string, RoomInterface>();
 
+  constructor() {
+    this.users.set('mostafa', {
+      name: 'mostafa',
+      password: '1234',
+      clientIds: [],
+      isOnline: true,
+    });
+
+    this.users.set('mohammad', {
+      name: 'mohammad',
+      password: '1234',
+      clientIds: [],
+      isOnline: true,
+    });
+
+    this.rooms.set('test-room', {
+      id: crypto.randomUUID(),
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          author: 'mostafa',
+          content: 'سلام حالت چطوره',
+          date: new Date(),
+        },
+        {
+          id: crypto.randomUUID(),
+          author: 'mohammad',
+          content: 'سللاااام هم رفیق من کجایی؟',
+          date: new Date(),
+        },
+      ],
+      name: 'test-room',
+      type: 'pv',
+      users: [
+        { name: 'mostafa', password: '1234', clientIds: [], isOnline: true },
+        {
+          name: 'mohammad',
+          password: '1234',
+          clientIds: [],
+          isOnline: true,
+        },
+      ],
+    });
+  }
+
   @WebSocketServer()
   server: Server;
 
@@ -99,7 +144,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const userRooms = this.getUserRooms(user);
       client.emit('authentication_state', {
         success: true,
-        rooms: userRooms,
+        data: {
+          rooms: userRooms,
+          user,
+        },
       });
     } else {
       this.logger.verbose(`Client with id: [${client.id}] is Unauthorized!`);
@@ -112,7 +160,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     client: Socket,
     payload: LoginDto,
   ):
-    | WsResponseDto<{ rooms: RoomInterface[]; auth: { token: string } }>
+    | WsResponseDto<{
+        rooms: RoomInterface[];
+        user: UserDataInterface;
+        auth: { token: string };
+      }>
     | HttpException {
     const foundUser = this.users.get(payload.name);
 
@@ -133,6 +185,42 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       message: 'Welcome!',
       data: {
         rooms: this.getUserRooms(foundUser),
+        auth: { token },
+        user: foundUser,
+      },
+    };
+  }
+
+  @SubscribeMessage('register')
+  handleRegister(
+    client: Socket,
+    payload: LoginDto,
+  ):
+    | WsResponseDto<{
+        rooms: RoomInterface[];
+        user: UserDataInterface;
+        auth: { token: string };
+      }>
+    | HttpException {
+    const foundUser = this.users.has(payload.name);
+    if (foundUser)
+      return new ConflictException('user with this name already exist!');
+
+    const userData = {
+      name: payload.name,
+      password: payload.password,
+      clientIds: [client.id.toString()],
+      isOnline: true,
+    };
+    this.users.set(payload.name, userData);
+    const token = this.generateToken(userData);
+    return {
+      success: true,
+      status: 201,
+      message: 'Welcome!',
+      data: {
+        rooms: this.getUserRooms(userData),
+        user: userData,
         auth: { token },
       },
     };
@@ -178,41 +266,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     client.to(newRoom.id).emit('newChat', { data: { room: newRoom } });
   }
 
-  @SubscribeMessage('register')
-  handleRegister(
-    client: Socket,
-    payload: LoginDto,
-  ):
-    | WsResponseDto<{ rooms: RoomInterface[]; auth: { token: string } }>
-    | HttpException {
-    this.logger.verbose({ message: 'payload in register', data: payload });
-    const foundUser = this.users.has(payload.name);
-    if (foundUser)
-      return new ConflictException('user with this name already exist!');
-    const userData = {
-      name: payload.name,
-      password: payload.password,
-      clientIds: [client.id.toString()],
-      isOnline: true,
-    };
-    this.users.set(payload.name, userData);
-    const token = this.generateToken(userData);
-    return {
-      success: true,
-      status: 201,
-      message: 'Welcome!',
-      data: {
-        rooms: this.getUserRooms(userData),
-        auth: { token },
-      },
-    };
-  }
-
   getUserRooms(targetUser: UserDataInterface) {
     const rooms: RoomInterface[] = Array.from(this.rooms.values());
-    return rooms.filter((room) => {
-      room.users.find((user) => user.name === targetUser.name);
-    });
+    return rooms.filter(
+      (room) => !!room.users.find((user) => user.name === targetUser.name),
+    );
   }
 
   generateToken(user: UserDataInterface) {
