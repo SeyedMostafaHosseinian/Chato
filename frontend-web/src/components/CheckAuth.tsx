@@ -14,12 +14,11 @@ export default function CheckAuth() {
     if (isConnected) {
       sendMessage("check_auth", {});
       onEvent("authentication_state", (response: AuthResponse) => {
-        const { rooms, user } = response.data;
         setIsChecking(false);
         if (!response.success) navigate("auth");
         else {
+          const { rooms, user } = response?.data || { rooms: [], user: null };
           setUser(user, rooms);
-          navigate("chat");
         }
       });
     }
@@ -30,7 +29,6 @@ export default function CheckAuth() {
       {(isChecking || isConnecting) && (
         <div className="fixed inset-0 backdrop-blur-sm"></div>
       )}
-      ;
     </>
   );
 }

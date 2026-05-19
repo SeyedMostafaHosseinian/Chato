@@ -63,19 +63,32 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       isOnline: true,
     });
 
+    this.users.set('ali', {
+      name: 'ali',
+      password: '1234',
+      clientIds: [],
+      isOnline: true,
+    });
+
     this.rooms.set('test-room', {
-      id: crypto.randomUUID(),
+      id: '32cc3070-70da-4c32-81be-62f4ed20f9fb',
       messages: [
         {
           id: crypto.randomUUID(),
           author: 'mostafa',
           content: 'سلام حالت چطوره',
-          date: new Date(),
+          date: new Date('2026-05-17T08:03:13.928Z'),
         },
         {
           id: crypto.randomUUID(),
           author: 'mohammad',
           content: 'سللاااام هم رفیق من کجایی؟',
+          date: new Date(),
+        },
+        {
+          id: crypto.randomUUID(),
+          author: 'mohammad',
+          content: 'مردم از بی هم صدایی',
           date: new Date(),
         },
       ],
@@ -294,7 +307,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       };
 
       if (payload.name)
-        this.logger.log(
+        this.logger.verbose(
           `Socket ${socket.id} authenticated successfully as ${payload?.name} but may user is not exits!`,
         );
       return payload;

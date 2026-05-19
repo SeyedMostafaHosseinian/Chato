@@ -1,6 +1,6 @@
 export default function NewChatButton() {
   return (
-    <button className="cursor-pointer hover:bg-purple-100 p-2 rounded-md text-purple-600 transition-all active:opacity-80">
+    <button className="cursor-pointer hover:bg-purple-100 p-2 rounded-md text-purple-600 transition-all active:opacity-80 ">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"

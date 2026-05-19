@@ -8,7 +8,7 @@ import type { AuthResponse } from "../types/auth-response";
 
 export default function Auth() {
   const [type, setType] = useState<"Login" | "Register">("Login");
-  const { setUser, user } = useBoundStore();
+  const { setUser } = useBoundStore();
   const inputStyles =
     "border border-gray-300 rounded-md h-10 outline-none p-2 text-gray-600";
   const { register, handleSubmit, formState } = useForm({ mode: "onChange" });
@@ -49,7 +49,6 @@ export default function Auth() {
     <div className="w-full h-screen flex items-start justify-between">
       <div className="w-1/2 h-full bg-purple-500 flex items-center justify-center">
         <h2 className="text-white text-9xl font-bold">Chato</h2>
-        <span>{user.name}</span>
       </div>
       <div className="w-full flex h-full items-center justify-center">
         <form
