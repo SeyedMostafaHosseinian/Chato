@@ -17,8 +17,8 @@ export default function MessageContent({
       <div
         className={`p-2 rounded-xl text-white flex flex-col gap-y-1 ${
           isSelfMessage
-            ? " bg-purple-700 rounded-bl-none "
-            : "bg-gray-500 rounded-br-none"
+            ? " bg-purple-700 rounded-br-none "
+            : "bg-gray-500 rounded-bl-none"
         }`}
       >
         <span>{message.content}</span>

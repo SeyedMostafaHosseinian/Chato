@@ -4,6 +4,7 @@ import { useBoundStore } from "../store/store";
 import MessageContent from "./MessageContent";
 import type { MessageInterface } from "../types/message.interface";
 import newPatternImg from "../assets/new-pattern-6.png";
+import ChatInput from "./ChatInput";
 
 export default function ChatDisplay() {
   const params = useParams();
@@ -75,7 +76,7 @@ export default function ChatDisplay() {
         })}
       </div>
       {/* row-3 */}
-      <div className="w-full h-20 border-t border-gray-300 bg-white shadow"></div>
+      <ChatInput />
     </div>
   );
 }
