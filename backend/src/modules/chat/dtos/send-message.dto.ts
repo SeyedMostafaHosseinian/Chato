@@ -7,4 +7,7 @@ export class SendMessageDto {
 
   @IsString()
   roomId: string;
+
+  @IsString()
+  idFromClient: string;
 }

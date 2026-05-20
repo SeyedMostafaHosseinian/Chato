@@ -1,11 +1,14 @@
+import type { MessageInterface } from "./../types/message.interface";
 import type { StateCreator } from "zustand";
 import type { UserDataInterface } from "../types/user-data.interface";
 import type { RoomInterface } from "../types/room.interface";
+import { produce } from "immer";
 
 export interface UserSlice {
   user?: UserDataInterface | null;
   rooms: RoomInterface[];
   setUser: (user: UserDataInterface, rooms?: RoomInterface[]) => void;
+  addMessageToRoom: (message: MessageInterface, roomId: string) => void;
 }
 
 export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
@@ -14,4 +17,20 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
   setUser: (user, rooms) => {
     set(() => ({ user, rooms }));
   },
+  addMessageToRoom: (message: MessageInterface, roomId: string) =>
+    set(
+      produce((state: UserSlice) => {
+        const foundRoom = state.rooms.find((r) => r.id === roomId);
+        // prevent repetitive message
+        const foundMessage = foundRoom.messages.find(
+          (m) => m.idFromClient === message.idFromClient
+        );
+        if (foundMessage) {
+          foundMessage.id = message.id;
+          foundMessage.isSent = message.isSent;
+          return;
+        }
+        foundRoom.messages.push(message);
+      })
+    ),
 });

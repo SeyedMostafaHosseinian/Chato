@@ -36,9 +36,11 @@ interface RoomInterface {
 
 interface MessageInterface {
   id: string;
+  idFromClient: string;
   author: string;
   content: string;
   date: Date;
+  isSent: boolean;
 }
 
 const JWT_SECRET_KEY = 'fwet34tgg23ggsa32t32907833fesf';
@@ -70,26 +72,32 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       isOnline: true,
     });
 
-    this.rooms.set('test-room', {
+    this.rooms.set('32cc3070-70da-4c32-81be-62f4ed20f9fb', {
       id: '32cc3070-70da-4c32-81be-62f4ed20f9fb',
       messages: [
         {
           id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
           author: 'mostafa',
           content: 'سلام حالت چطوره',
           date: new Date('2026-05-17T08:03:13.928Z'),
+          isSent: true,
         },
         {
           id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
           author: 'mohammad',
           content: 'سللاااام هم رفیق من کجایی؟',
           date: new Date(),
+          isSent: true,
         },
         {
           id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
           author: 'mohammad',
           content: 'مردم از بی هم صدایی',
           date: new Date(),
+          isSent: true,
         },
       ],
       name: 'test-room',
@@ -111,12 +119,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   logger = new Logger();
 
-  handleConnection(client: Socket) {
+  async handleConnection(client: Socket) {
     this.logger.verbose(`Client connected with this id: ${client.id}`);
+    await client.join(client.id);
     this.connectedClients.set(client.id, client.id);
   }
 
-  handleDisconnect(client: Socket) {
+  async handleDisconnect(client: Socket) {
     this.logger.verbose(`Client disconnected with this id: ${client.id}`);
     this.connectedClients.delete(client.id);
     const users = Array.from(this.users.values());
@@ -130,6 +139,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         clientIds: foundUser?.clientIds.filter((cid) => cid !== client.id),
       });
     }
+    await client.leave(client.id);
   }
 
   async logConnectedClients() {
@@ -153,7 +163,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.logger.verbose(
         `user is authorized by name: ${verifyUser.name} and client id: ${client.id}`,
       );
-      this.users.set(verifyUser.name, { ...user, isOnline: true });
+      this.users.set(verifyUser.name, {
+        ...user,
+        isOnline: true,
+        clientIds: [...user.clientIds, client.id],
+      });
       const userRooms = this.getUserRooms(user);
       client.emit('authentication_state', {
         success: true,
@@ -244,18 +258,39 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const verifyUser = this.verifyToken(client.handshake.auth?.token, client);
     if (!verifyUser?.name)
       throw new NotFoundException('cannot find name of user');
-    const { content, roomId } = payload;
+    const { content, roomId, idFromClient } = payload;
     const foundRoom = this.rooms.get(roomId);
 
     if (!foundRoom)
       return new NotFoundException('room with this id is not exists!');
-    const newMessage = this.createMessageData(verifyUser?.name, content);
+    const newMessage = this.createMessageData(
+      verifyUser?.name,
+      content,
+      idFromClient,
+    );
     const updatedRoom: RoomInterface = {
       ...foundRoom,
       messages: [...foundRoom.messages, newMessage],
     };
     this.rooms.set(roomId, updatedRoom);
-    client.to(roomId).emit('newMessage', { data: newMessage });
+    foundRoom.users.map((user) => {
+      const fullDataUser = this.users.get(user.name);
+      if (
+        !!fullDataUser &&
+        fullDataUser.isOnline &&
+        fullDataUser.clientIds.length
+      ) {
+        fullDataUser.clientIds.map((cid) => {
+          this.server.to(cid).emit('update_one_room', { data: newMessage });
+        });
+      }
+    });
+
+    return {
+      status: 201,
+      success: true,
+      data: newMessage,
+    };
   }
 
   @SubscribeMessage('newChat')
@@ -263,12 +298,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const verifyUser = this.verifyToken(client.handshake.auth?.token, client);
     if (!verifyUser?.name)
       throw new NotFoundException('a problem in name of user');
-    const { content, contactName } = payload;
+    const { content, contactName, idFromClient } = payload;
     const user1 = this.users.get(verifyUser?.name);
     const user2 = this.users.get(contactName);
     if (!user2 || !user1)
       throw new NotFoundException('one of or two users is not exists!');
-    const newMessage = this.createMessageData(verifyUser.name, content);
+    const newMessage = this.createMessageData(
+      verifyUser.name,
+      content,
+      idFromClient,
+    );
     const newRoom: RoomInterface = {
       id: crypto.randomUUID(),
       users: [user1, user2],
@@ -319,13 +358,27 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  createMessageData(author: string, content: string): MessageInterface {
+  createMessageData(
+    author: string,
+    content: string,
+    idFromClient: string,
+  ): MessageInterface {
     const newMessage: MessageInterface = {
       content,
       date: new Date(),
       author,
       id: crypto.randomUUID(),
+      idFromClient,
+      isSent: true,
     };
     return newMessage;
+  }
+
+  foundUserByClientId(cid: string) {
+    const usersArray: [string, UserDataInterface][] = Array.from(this.users);
+    const foundUser = usersArray.find((userDataArray) => {
+      userDataArray[1].clientIds.includes(cid);
+    });
+    return foundUser;
   }
 }

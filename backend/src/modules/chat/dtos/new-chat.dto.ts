@@ -7,4 +7,6 @@ export class newChatDto {
 
   @IsString()
   contactName: string;
+  @IsString()
+  idFromClient: string;
 }

@@ -1,12 +1,51 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useSocketContext } from "../contexts/socket/useSocketContext";
+import { useBoundStore } from "../store/store";
 
-export default function ChatInput() {
+export default function ChatInput({ roomId }: { roomId: string }) {
   const [value, setValue] = useState("");
+  const { sendMessage } = useSocketContext();
+  const { addMessageToRoom, user } = useBoundStore();
   const textAreaRef = useRef(null);
   const maxHeight = 150;
 
+  function handleKeyDown(e: KeyboardEvent) {
+    if (!e.shiftKey && e.key === "Enter") {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  }
+
+  function handleSendMessage() {
+    const idFromClient = Math.random() * 10000000000 + "";
+    sendMessage("sendMessage", {
+      content: value,
+      roomId,
+      idFromClient,
+    }).then((response) => {
+      if (response.success) {
+        const message = response?.data;
+        addMessageToRoom(message, roomId);
+      }
+    });
+    addMessageToRoom(
+      {
+        author: user.name,
+        content: value,
+        date: new Date(),
+        id: "",
+        idFromClient,
+        isSent: false,
+      },
+      roomId
+    );
+    setValue("");
+  }
   return (
-    <div className="w-full px-4 flex gap-x-2 items-center bg-white">
+    <div
+      onKeyDown={handleKeyDown}
+      className="w-full px-4 flex gap-x-2 items-center bg-white"
+    >
       <textarea
         placeholder="Type a message..."
         ref={textAreaRef}
@@ -26,6 +65,7 @@ export default function ChatInput() {
       ></textarea>
 
       <button
+        onClick={handleSendMessage}
         type="button"
         disabled={!value.length}
         style={{ background: "none" }}
