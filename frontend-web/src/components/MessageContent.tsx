@@ -17,6 +17,7 @@ export default function MessageContent({
   const messageBoxRef = useRef(null);
   const params = useParams();
   const { sendMessage } = useSocketContext();
+  const { updateMessageData } = useBoundStore();
   useEffect(() => {
     const el = messageBoxRef.current as HTMLDivElement;
     const observer = new IntersectionObserver(
@@ -34,6 +35,16 @@ export default function MessageContent({
               sendMessage("add_seen", {
                 roomId: params?.id,
                 messageId: message.id,
+              }).then((r: { success: true }) => {
+                if (r.success) {
+                  updateMessageData(
+                    {
+                      ...message,
+                      views: [...message.views, user.name],
+                    },
+                    params?.id
+                  );
+                }
               });
             }, 300);
           }
@@ -90,17 +101,17 @@ export default function MessageContent({
             })}
           </span>
           {isSelfMessage && (
-            <>
+            <div className="w-5">
               {message.isSent ? (
                 <div className="flex items-center">
-                  <span>{isSentSvg}</span>
                   <span
-                    className={`-ms-3 ${
+                    className={`-me-3 ${
                       isAContactSeen ? "opacity-100" : "opacity-0"
                     }`}
                   >
                     {isSentSvg}
                   </span>
+                  <span>{isSentSvg}</span>
                 </div>
               ) : (
                 <svg
@@ -116,7 +127,7 @@ export default function MessageContent({
                   <path d="M682.666667 725.333333c-12.8 0-21.333333-4.266667-29.866667-12.8l-170.666667-170.666667c-17.066667-17.066667-17.066667-42.666667 0-59.733333s42.666667-17.066667 59.733333 0l170.666667 170.666667c17.066667 17.066667 17.066667 42.666667 0 59.733333C704 721.066667 695.466667 725.333333 682.666667 725.333333z" />
                 </svg>
               )}
-            </>
+            </div>
           )}
         </div>
       </div>

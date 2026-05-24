@@ -8,7 +8,7 @@ export interface UserSlice {
   user?: UserDataInterface | null;
   rooms: RoomInterface[];
   setUser: (user: UserDataInterface, rooms?: RoomInterface[]) => void;
-  addMessageToRoom: (message: MessageInterface, roomId: string) => void;
+  addMessagesToRoom: (messages: MessageInterface[], roomId: string) => void;
   updateMessageData: (message: MessageInterface, roomId: string) => void;
 }
 
@@ -18,20 +18,22 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
   setUser: (user, rooms) => {
     set(() => ({ user, rooms }));
   },
-  addMessageToRoom: (message: MessageInterface, roomId: string) =>
+  addMessagesToRoom: (messages: MessageInterface[], roomId: string) =>
     set(
       produce((state: UserSlice) => {
-        const foundRoom = state.rooms.find((r) => r.id === roomId);
-        // prevent repetitive message
-        const foundMessage = foundRoom.messages.find(
-          (m) => m.idFromClient === message.idFromClient
-        );
-        if (foundMessage) {
-          foundMessage.id = message.id;
-          foundMessage.isSent = message.isSent;
-          return;
-        }
-        foundRoom.messages.push(message);
+        messages.forEach((message) => {
+          const foundRoom = state.rooms.find((r) => r.id === roomId);
+          // prevent repetitive message
+          const foundMessage = foundRoom.messages.find(
+            (m) => m.idFromClient === message.idFromClient
+          );
+          if (foundMessage) {
+            foundMessage.id = message.id;
+            foundMessage.isSent = message.isSent;
+            return;
+          }
+          foundRoom.messages.push(message);
+        });
       })
     ),
   updateMessageData: (newMessageData: MessageInterface, roomId: string) =>

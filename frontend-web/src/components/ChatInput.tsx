@@ -5,7 +5,7 @@ import { useBoundStore } from "../store/store";
 export default function ChatInput({ roomId }: { roomId: string }) {
   const [value, setValue] = useState("");
   const { sendMessage } = useSocketContext();
-  const { addMessageToRoom, user } = useBoundStore();
+  const { addMessagesToRoom, user } = useBoundStore();
   const isSendDisabled = value.trim().length === 0;
   const textAreaRef = useRef(null);
   const maxHeight = 150;
@@ -27,19 +27,21 @@ export default function ChatInput({ roomId }: { roomId: string }) {
     }).then((response) => {
       if (response.success) {
         const message = response?.data;
-        addMessageToRoom(message, roomId);
+        addMessagesToRoom([message], roomId);
       }
     });
-    addMessageToRoom(
-      {
-        author: user.name,
-        content: value,
-        date: new Date(),
-        id: "",
-        idFromClient,
-        isSent: false,
-        views: [],
-      },
+    addMessagesToRoom(
+      [
+        {
+          author: user.name,
+          content: value,
+          date: new Date(),
+          id: "",
+          idFromClient,
+          isSent: false,
+          views: [],
+        },
+      ],
       roomId
     );
     setValue("");

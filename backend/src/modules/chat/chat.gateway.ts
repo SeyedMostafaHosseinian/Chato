@@ -286,7 +286,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         fullDataUser.clientIds.length
       ) {
         fullDataUser.clientIds.map((cid) => {
-          this.server.to(cid).emit('update_one_room', { data: newMessage });
+          this.server.to(cid).emit('update_messages', {
+            data: [
+              { room: foundRoom, messages: [newMessage], isNewRoom: false },
+            ],
+          });
         });
       }
     });
@@ -320,14 +324,32 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       name: user1.name + '-' + user2.name,
       type: 'pv',
     };
-    client.to(newRoom.id).emit('newChat', { data: { room: newRoom } });
+
+    newRoom.users.map((user) => {
+      const fullDataUser = this.users.get(user.name);
+      if (
+        !!fullDataUser &&
+        fullDataUser.isOnline &&
+        fullDataUser.clientIds.length
+      ) {
+        fullDataUser.clientIds.map((cid) => {
+          this.server.to(cid).emit('update_messages', {
+            data: [{ room: newRoom, messages: [newMessage], isNewRoom: true }],
+          });
+        });
+      }
+    });
   }
 
   @SubscribeMessage('add_seen')
   handleAddSeen(client: Socket, payload: AddSeenDto) {
     const user = this.verifyToken(client?.handshake?.auth?.token, client);
     if (user?.name)
-      this.addSeenToMessage(payload?.roomId, payload?.messageId, user?.name);
+      return this.addSeenToMessage(
+        payload?.roomId,
+        payload?.messageId,
+        user?.name,
+      );
   }
 
   getUserRooms(targetUser: UserDataInterface) {
@@ -417,6 +439,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           .to(cid)
           .emit('message_read', { roomId, message: foundMessage });
       });
+      return { success: true };
     }
   }
 }

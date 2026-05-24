@@ -10,7 +10,7 @@ import { Fragment, useEffect, useRef } from "react";
 
 export default function ChatDisplay() {
   const params = useParams();
-  const { rooms, user, addMessageToRoom, updateMessageData } = useBoundStore();
+  const { rooms, user, updateMessageData } = useBoundStore();
   const { isConnected, onEvent } = useSocketContext();
   const room = rooms.find((room) => room.id === params.id);
   const contact = room?.users?.find(
@@ -23,12 +23,6 @@ export default function ChatDisplay() {
   };
   useEffect(() => {
     if (isConnected) {
-      onEvent("update_one_room", (response: { data: MessageInterface }) => {
-        if (response?.data) {
-          addMessageToRoom(response.data, params.id);
-        }
-      });
-
       onEvent(
         "message_read",
         (response: { roomId: string; message: MessageInterface }) => {

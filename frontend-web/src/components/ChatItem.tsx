@@ -8,6 +8,9 @@ export default function ChatItem({ data }: { data: RoomInterface }) {
   const { users, messages } = data;
   const userContact = users.find((userItem) => userItem.name !== user.name);
   const lastMessage = messages[messages.length - 1];
+  const unreadMessages = messages.filter(
+    (m) => m.author !== user.name && !m.views.includes(user.name)
+  );
 
   return (
     <Link
@@ -18,7 +21,8 @@ export default function ChatItem({ data }: { data: RoomInterface }) {
       <UserChatProfile userData={userContact} isOnline={true} />
 
       {/* col-2 */}
-      <div className="flex flex-col justify-center gap-y-1 w-full">
+      <div className="flex flex-col justify-center w-full">
+        {/* row-1 */}
         <div className="w-full flex justify-between">
           <span className="text-gray-700 font-bold text-lg">
             {userContact.name}
@@ -32,13 +36,21 @@ export default function ChatItem({ data }: { data: RoomInterface }) {
             })}
           </span>
         </div>
-        <div className="text-gray-500 font-bold text-xs">
-          {lastMessage?.author === user.name && (
-            <span className="text-gray-500 bg-gray-200 p-1 rounded-sm">
-              You:
+        {/* row-2 */}
+        <div className="flex items-center justify-between h-6">
+          <div className="text-gray-500 font-bold text-xs">
+            {lastMessage?.author === user.name && (
+              <span className="text-gray-500 bg-gray-200 p-1 rounded-sm">
+                You:
+              </span>
+            )}
+            <span>{lastMessage?.content}</span>
+          </div>
+          {!!unreadMessages.length && (
+            <span className="flex items-center justify-center font-bold text-[14px] w-6 h-6 rounded-full bg-purple-500 text-white shrink-0">
+              {unreadMessages.length}
             </span>
           )}
-          <span>{lastMessage?.content}</span>
         </div>
       </div>
     </Link>
