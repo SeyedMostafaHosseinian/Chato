@@ -9,6 +9,7 @@ export interface UserSlice {
   rooms: RoomInterface[];
   setUser: (user: UserDataInterface, rooms?: RoomInterface[]) => void;
   addMessageToRoom: (message: MessageInterface, roomId: string) => void;
+  updateMessageData: (message: MessageInterface, roomId: string) => void;
 }
 
 export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
@@ -31,6 +32,24 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
           return;
         }
         foundRoom.messages.push(message);
+      })
+    ),
+  updateMessageData: (newMessageData: MessageInterface, roomId: string) =>
+    set(
+      produce((state: UserSlice) => {
+        const foundRoom = state.rooms.find((r) => r.id === roomId);
+        const currentMessageData = foundRoom.messages.find((m) => {
+          return m.idFromClient === newMessageData.idFromClient;
+        });
+        const messageIndex = foundRoom.messages.findIndex(
+          (msg) => msg.id === newMessageData.id
+        );
+        if (currentMessageData) {
+          foundRoom.messages[messageIndex] = {
+            ...currentMessageData,
+            ...newMessageData,
+          };
+        }
       })
     ),
 });

@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { data, useParams } from "react-router-dom";
 import UserChatProfile from "./UserChatProfile";
 import { useBoundStore } from "../store/store";
 import MessageContent from "./MessageContent";
@@ -10,7 +10,7 @@ import { Fragment, useEffect, useRef } from "react";
 
 export default function ChatDisplay() {
   const params = useParams();
-  const { rooms, user, addMessageToRoom } = useBoundStore();
+  const { rooms, user, addMessageToRoom, updateMessageData } = useBoundStore();
   const { isConnected, onEvent } = useSocketContext();
   const room = rooms.find((room) => room.id === params.id);
   const contact = room?.users?.find(
@@ -28,6 +28,13 @@ export default function ChatDisplay() {
           addMessageToRoom(response.data, params.id);
         }
       });
+
+      onEvent(
+        "message_read",
+        (response: { roomId: string; message: MessageInterface }) => {
+          updateMessageData(response.message, response.roomId);
+        }
+      );
     }
   }, [isConnected]);
 

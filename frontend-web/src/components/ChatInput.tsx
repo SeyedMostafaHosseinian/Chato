@@ -6,6 +6,7 @@ export default function ChatInput({ roomId }: { roomId: string }) {
   const [value, setValue] = useState("");
   const { sendMessage } = useSocketContext();
   const { addMessageToRoom, user } = useBoundStore();
+  const isSendDisabled = value.trim().length === 0;
   const textAreaRef = useRef(null);
   const maxHeight = 150;
 
@@ -17,6 +18,7 @@ export default function ChatInput({ roomId }: { roomId: string }) {
   }
 
   function handleSendMessage() {
+    if (isSendDisabled) return;
     const idFromClient = Math.random() * 10000000000 + "";
     sendMessage("sendMessage", {
       content: value,
@@ -36,6 +38,7 @@ export default function ChatInput({ roomId }: { roomId: string }) {
         id: "",
         idFromClient,
         isSent: false,
+        views: [],
       },
       roomId
     );
@@ -67,7 +70,7 @@ export default function ChatInput({ roomId }: { roomId: string }) {
       <button
         onClick={handleSendMessage}
         type="button"
-        disabled={!value.length}
+        disabled={isSendDisabled}
         style={{ background: "none" }}
         className="cursor-pointer  transition-all disabled:text-gray-400 flex justify-center items-center text-purple-500 shrink-0"
       >

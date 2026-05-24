@@ -5,4 +5,5 @@ export interface MessageInterface {
   date: Date;
   isSent: boolean;
   idFromClient: string;
+  views: string[];
 }

@@ -18,6 +18,7 @@ import { SendMessageDto } from './dtos/send-message.dto';
 import jwt from 'jsonwebtoken';
 import { newChatDto } from './dtos/new-chat.dto';
 import { WsResponseDto } from './dtos/ws-response.dto';
+import { AddSeenDto } from './dtos/add-seen.dto';
 
 interface UserDataInterface {
   name: string;
@@ -41,6 +42,7 @@ interface MessageInterface {
   content: string;
   date: Date;
   isSent: boolean;
+  views: string[];
 }
 
 const JWT_SECRET_KEY = 'fwet34tgg23ggsa32t32907833fesf';
@@ -82,6 +84,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           content: 'سلام حالت چطوره',
           date: new Date('2026-05-17T08:03:13.928Z'),
           isSent: true,
+          views: ['mohammad'],
         },
         {
           id: crypto.randomUUID(),
@@ -90,6 +93,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           content: 'سللاااام هم رفیق من کجایی؟',
           date: new Date(),
           isSent: true,
+          views: ['mostafa'],
         },
         {
           id: crypto.randomUUID(),
@@ -98,6 +102,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           content: 'مردم از بی هم صدایی',
           date: new Date(),
           isSent: true,
+          views: ['mostafa'],
         },
       ],
       name: 'test-room',
@@ -318,6 +323,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     client.to(newRoom.id).emit('newChat', { data: { room: newRoom } });
   }
 
+  @SubscribeMessage('add_seen')
+  handleAddSeen(client: Socket, payload: AddSeenDto) {
+    const user = this.verifyToken(client?.handshake?.auth?.token, client);
+    if (user?.name)
+      this.addSeenToMessage(payload?.roomId, payload?.messageId, user?.name);
+  }
+
   getUserRooms(targetUser: UserDataInterface) {
     const rooms: RoomInterface[] = Array.from(this.rooms.values());
     return rooms.filter(
@@ -346,10 +358,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       };
 
       if (payload.name)
-        this.logger.verbose(
-          `Socket ${socket.id} authenticated successfully as ${payload?.name} but may user is not exits!`,
-        );
-      return payload;
+        // this.logger.verbose(
+        //   `Socket ${socket.id} authenticated successfully as ${payload?.name} but may user is not exits!`,
+        // );
+        return payload;
     } catch (error) {
       this.logger.warn(
         `Invalid token for socket ${socket.id}. Error: ${error.message}`,
@@ -370,6 +382,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       id: crypto.randomUUID(),
       idFromClient,
       isSent: true,
+      views: [],
     };
     return newMessage;
   }
@@ -380,5 +393,30 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       userDataArray[1].clientIds.includes(cid);
     });
     return foundUser;
+  }
+
+  addSeenToMessage(roomId: string, messageId: string, username: string) {
+    const foundRoom = this.rooms.get(roomId) as RoomInterface;
+    if (!foundRoom)
+      throw new NotFoundException('Room with this id is not found!');
+
+    const foundMessage = foundRoom?.messages.find((m) => m.id === messageId);
+
+    if (!foundRoom)
+      throw new NotFoundException('Message with this id is not found!');
+    if (foundMessage?.views.includes(username))
+      throw new ConflictException(
+        'User with this username has been seen this message',
+      );
+    foundMessage?.views.push(username);
+    // send seen message for author
+    const foundAuthor = this.users.get(foundMessage?.author as string);
+    if (foundAuthor?.isOnline && !!foundAuthor.clientIds.length) {
+      foundAuthor.clientIds.forEach((cid) => {
+        this.server
+          .to(cid)
+          .emit('message_read', { roomId, message: foundMessage });
+      });
+    }
   }
 }
