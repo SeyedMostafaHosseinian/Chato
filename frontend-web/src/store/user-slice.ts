@@ -7,14 +7,17 @@ import { produce } from "immer";
 export interface UserSlice {
   user?: UserDataInterface | null;
   rooms: RoomInterface[];
+  firstUnreadMessage: { roomId: string; message: MessageInterface };
   setUser: (user: UserDataInterface, rooms?: RoomInterface[]) => void;
   addMessagesToRoom: (messages: MessageInterface[], roomId: string) => void;
   updateMessageData: (message: MessageInterface, roomId: string) => void;
+  setFirstUnreadMessage: (roomId: string, message: MessageInterface) => void;
 }
 
 export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
   name: null,
   rooms: [],
+  firstUnreadMessage: null,
   setUser: (user, rooms) => {
     set(() => ({ user, rooms }));
   },
@@ -52,6 +55,20 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
             ...newMessageData,
           };
         }
+      })
+    ),
+  setFirstUnreadMessage: (roomId: string, message: MessageInterface) =>
+    set(
+      produce((state: UserSlice) => {
+        if (!roomId && !message) {
+          state.firstUnreadMessage = null;
+          return;
+        }
+        if (state.firstUnreadMessage?.roomId) return;
+        state.firstUnreadMessage = {
+          roomId,
+          message,
+        };
       })
     ),
 });

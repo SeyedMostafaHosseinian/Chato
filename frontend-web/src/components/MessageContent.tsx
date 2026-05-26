@@ -3,6 +3,8 @@ import { useBoundStore } from "../store/store";
 import type { MessageInterface } from "../types/message.interface";
 import { useSocketContext } from "../contexts/socket/useSocketContext";
 import { useParams } from "react-router-dom";
+import { scrollToBottom } from "../lib/utils/scroll-to-bottom";
+import { calcRemainedScroll } from "../lib/utils/calc-remained-scroll";
 
 export default function MessageContent({
   message,
@@ -18,6 +20,23 @@ export default function MessageContent({
   const params = useParams();
   const { sendMessage } = useSocketContext();
   const { updateMessageData } = useBoundStore();
+  const isFreshMessage =
+    (new Date().getTime() - new Date(message?.date).getTime()) / 1000 <= 0.5;
+
+  useEffect(() => {
+    const tyEl = document.getElementById("ty");
+    const scrollRemainedToEnd = calcRemainedScroll(tyEl);
+    if (isFreshMessage) {
+      if (isSelfMessage) {
+        scrollToBottom(tyEl);
+        return;
+      }
+      if (scrollRemainedToEnd <= 200) {
+        scrollToBottom(tyEl);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const el = messageBoxRef.current as HTMLDivElement;
     const observer = new IntersectionObserver(
@@ -50,7 +69,7 @@ export default function MessageContent({
           }
         });
       },
-      { threshold: 0.9 }
+      { threshold: 0.5 }
     );
 
     if (el) observer.observe(el);
@@ -80,16 +99,20 @@ export default function MessageContent({
 
   return (
     <div
+      id={message.idFromClient}
       className={`w-full flex ${
         isSelfMessage ? "justify-end" : "justify-start "
       }`}
     >
       <div
+        style={{
+          animation: isFreshMessage ? "0.2s ease-in 1 pop-animation " : "",
+        }}
         ref={messageBoxRef}
-        className={`p-2 rounded-xl text-white flex flex-col gap-y-1 ${
+        className={`p-2 rounded-xl text-white flex flex-col backdrop-blur-xs gap-y-1 mx-4 ${
           isSelfMessage
-            ? " bg-purple-700 rounded-br-none "
-            : "bg-gray-500 rounded-bl-none"
+            ? " bg-purple-700/70 rounded-br-none "
+            : "bg-gray-500/70 rounded-bl-none"
         }`}
       >
         <span>{message.content}</span>

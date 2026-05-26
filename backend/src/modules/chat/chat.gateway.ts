@@ -117,6 +117,49 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         },
       ],
     });
+    this.rooms.set('32cc3570-70da-4c32-81be-62f4ed20f9fb', {
+      id: '32cc3570-70da-4c32-81be-62f4ed20f9fb',
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
+          author: 'mostafa',
+          content: 'سلام حالت چطوره',
+          date: new Date('2026-05-17T08:03:13.928Z'),
+          isSent: true,
+          views: ['ali'],
+        },
+        {
+          id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
+          author: 'ali',
+          content: 'سللاااام هم رفیق من کجایی؟',
+          date: new Date(),
+          isSent: true,
+          views: ['mostafa'],
+        },
+        {
+          id: crypto.randomUUID(),
+          idFromClient: crypto.randomUUID(),
+          author: 'ali',
+          content: 'مردم از بی هم صدایی',
+          date: new Date(),
+          isSent: true,
+          views: ['mostafa'],
+        },
+      ],
+      name: 'test-room-2',
+      type: 'pv',
+      users: [
+        { name: 'mostafa', password: '1234', clientIds: [], isOnline: true },
+        {
+          name: 'ali',
+          password: '1234',
+          clientIds: [],
+          isOnline: true,
+        },
+      ],
+    });
   }
 
   @WebSocketServer()

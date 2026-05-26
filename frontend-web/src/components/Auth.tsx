@@ -81,7 +81,7 @@ export default function Auth() {
               id="name"
               type="text"
               className={inputStyles}
-              {...register("name", { required: true, minLength: 4 })}
+              {...register("name", { required: true, minLength: 3 })}
             />
             <span className="text-red-600 min-h-2">
               {formState.errors.name && "Username is required"}
