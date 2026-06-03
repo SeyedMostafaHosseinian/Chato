@@ -2,15 +2,13 @@ import { Link } from "react-router-dom";
 import { useBoundStore } from "../store/store";
 import type { RoomInterface } from "../types/room.interface";
 import UserChatProfile from "./UserChatProfile";
+import UnreadMessagesCountBadge from "./UnreadMessagesCountBadge";
 
 export default function ChatItem({ data }: { data: RoomInterface }) {
   const { user } = useBoundStore();
   const { users, messages } = data;
   const userContact = users.find((userItem) => userItem.name !== user.name);
   const lastMessage = messages[messages.length - 1];
-  const unreadMessages = messages.filter(
-    (m) => m.author !== user.name && !m.views.includes(user.name)
-  );
 
   return (
     <Link
@@ -46,11 +44,7 @@ export default function ChatItem({ data }: { data: RoomInterface }) {
             )}
             <span>{lastMessage?.content}</span>
           </div>
-          {!!unreadMessages.length && (
-            <span className="flex items-center justify-center font-bold text-[14px] w-6 h-6 rounded-full bg-purple-500 text-white shrink-0">
-              {unreadMessages.length}
-            </span>
-          )}
+          <UnreadMessagesCountBadge messages={messages} />
         </div>
       </div>
     </Link>

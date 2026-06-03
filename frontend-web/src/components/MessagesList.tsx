@@ -1,16 +1,20 @@
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { MessageInterface } from "../types/message.interface";
 import { useBoundStore } from "../store/store";
 import { useParams } from "react-router-dom";
 import { useSocketContext } from "../contexts/socket/useSocketContext";
 import MessageContent from "./MessageContent";
 import { calcRemainedScroll } from "../lib/utils/calc-remained-scroll";
+import UnreadMessagesCountBadge from "./UnreadMessagesCountBadge";
 
 export default function MessagesList({
   messages,
 }: {
   messages: MessageInterface[];
 }) {
+  const containerRef = useRef(null);
+  const lastScrollTop = useRef(0);
+  const toBottomButtonRef = useRef(null);
   const params = useParams();
   const {
     user,
@@ -103,8 +107,32 @@ export default function MessagesList({
     }
   }, [messages]);
 
+  function handleScroll() {
+    const element = containerRef.current;
+    if (!element) return;
+
+    const currentScrollTop = element.scrollTop;
+    const btn = toBottomButtonRef.current as HTMLElement;
+    const containerScrollElement = containerRef.current as HTMLElement;
+    const remainedScroll = calcRemainedScroll(containerScrollElement);
+
+    if (currentScrollTop > lastScrollTop.current && remainedScroll >= 50) {
+      btn.classList.add("flex");
+      btn.classList.remove("hidden");
+    } else {
+      btn.classList.add("hidden");
+      btn.classList.remove("flex");
+    }
+    lastScrollTop.current = currentScrollTop;
+  }
+
   return (
-    <div id="ty" className="w-full overflow-y-auto h-full">
+    <div
+      ref={containerRef}
+      id="ty"
+      className="w-full overflow-y-auto h-full relative"
+      onScroll={handleScroll}
+    >
       <div className="flex-col flex justify-end gap-y-1 py-4">
         {Object.entries(groupedByDay).map((dam) => {
           return (
@@ -135,6 +163,37 @@ export default function MessagesList({
           );
         })}
       </div>
+      <button
+        ref={toBottomButtonRef}
+        onClick={() => {
+          const el = document.getElementById("ty");
+          el.scroll({
+            top: el.scrollHeight,
+            behavior: "smooth",
+          });
+        }}
+        className="w-12 h-12 cursor-pointer fixed rounded-full bottom-20 text-purple-500 right-8 border-gray-50  bg-white/50 backdrop-blur-xs hidden items-center justify-center"
+      >
+        <div className="absolute -top-1/4">
+          <UnreadMessagesCountBadge messages={messages} />
+        </div>
+        <svg
+          width="24"
+          height="24"
+          fill="none"
+          viewBox="0 0 24 24"
+          role="img"
+          aria-label="ArrowDown2-icon"
+          color="currentColor"
+        >
+          <path
+            fill="currentColor"
+            fillRule="evenodd"
+            d="M4.47 7.97a.75.75 0 0 1 1.06 0L12 14.44l6.47-6.47a.75.75 0 1 1 1.06 1.06l-7 7a.75.75 0 0 1-1.06 0l-7-7a.75.75 0 0 1 0-1.06"
+            clipRule="evenodd"
+          ></path>
+        </svg>
+      </button>
     </div>
   );
 }
