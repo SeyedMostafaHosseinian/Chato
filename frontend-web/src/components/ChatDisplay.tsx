@@ -21,7 +21,7 @@ export default function ChatDisplay() {
     >
       {/* row-1 */}
       <div className="w-full flex gap-x-2 p-2 border-b items-center border-gray-300 bg-white shadow">
-        <UserChatProfile userData={contact} isOnline={true} />
+        <UserChatProfile userData={contact} isOnline={!!contact?.isOnline} />
         <div className="flex flex-col items-start gap-y-0.5">
           <span className="text-xl font-bold text-gray-700">
             {contact?.name}

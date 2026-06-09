@@ -7,25 +7,39 @@ import { produce } from "immer";
 export interface UserSlice {
   user?: UserDataInterface | null;
   rooms: RoomInterface[];
-  firstUnreadMessage: { roomId: string; message: MessageInterface };
+  contactsStatus: Record<string, boolean>;
+  firstUnreadMessage: { roomId: string; message: MessageInterface } | null;
   setUser: (user: UserDataInterface, rooms?: RoomInterface[]) => void;
   addMessagesToRoom: (messages: MessageInterface[], roomId: string) => void;
   updateMessageData: (message: MessageInterface, roomId: string) => void;
+  updateContactStatus: (username: string, isOnline: boolean) => void;
   setFirstUnreadMessage: (roomId: string, message: MessageInterface) => void;
 }
 
 export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
-  name: null,
+  user: null,
   rooms: [],
+  contactsStatus: {},
   firstUnreadMessage: null,
   setUser: (user, rooms) => {
-    set(() => ({ user, rooms }));
+    const contactsStatus =
+      rooms?.reduce<Record<string, boolean>>((statuses, room) => {
+        room.users.forEach((roomUser) => {
+          if (roomUser.name !== user.name) {
+            statuses[roomUser.name] = roomUser.isOnline;
+          }
+        });
+        return statuses;
+      }, {}) || {};
+
+    set(() => ({ user, rooms: rooms || [], contactsStatus }));
   },
   addMessagesToRoom: (messages: MessageInterface[], roomId: string) =>
     set(
       produce((state: UserSlice) => {
         messages.forEach((message) => {
           const foundRoom = state.rooms.find((r) => r.id === roomId);
+          if (!foundRoom) return;
           // prevent repetitive message
           const foundMessage = foundRoom.messages.find(
             (m) => m.idFromClient === message.idFromClient
@@ -43,6 +57,7 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
     set(
       produce((state: UserSlice) => {
         const foundRoom = state.rooms.find((r) => r.id === roomId);
+        if (!foundRoom) return;
         const currentMessageData = foundRoom.messages.find((m) => {
           return m.idFromClient === newMessageData.idFromClient;
         });
@@ -55,6 +70,19 @@ export const createUserSlice: StateCreator<UserSlice, [], []> = (set) => ({
             ...newMessageData,
           };
         }
+      })
+    ),
+  updateContactStatus: (username: string, isOnline: boolean) =>
+    set(
+      produce((state: UserSlice) => {
+        state.contactsStatus[username] = isOnline;
+        state.rooms.forEach((room) => {
+          room.users.forEach((roomUser) => {
+            if (roomUser.name === username) {
+              roomUser.isOnline = isOnline;
+            }
+          });
+        });
       })
     ),
   setFirstUnreadMessage: (roomId: string, message: MessageInterface) =>

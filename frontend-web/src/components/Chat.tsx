@@ -7,11 +7,11 @@ import type { RoomInterface } from "../types/room.interface";
 import type { MessageInterface } from "../types/message.interface";
 
 export default function Chat() {
-  const { addMessagesToRoom } = useBoundStore();
+  const { addMessagesToRoom, updateContactStatus } = useBoundStore();
   const { onEvent, isConnected } = useSocketContext();
 
   useEffect(() => {
-    onEvent(
+    const unsubscribeUpdateMessages = onEvent(
       "update_messages",
       (response: {
         data: {
@@ -27,7 +27,26 @@ export default function Chat() {
         }
       }
     );
-  }, [isConnected]);
+
+    const unsubscribeUserStatus = onEvent(
+      "user_status",
+      (response: {
+        data: {
+          username: string;
+          status: "online" | "offline";
+          isOnline: boolean;
+        };
+      }) => {
+        if (!response?.data?.username) return;
+        updateContactStatus(response.data.username, response.data.isOnline);
+      }
+    );
+
+    return () => {
+      unsubscribeUpdateMessages();
+      unsubscribeUserStatus();
+    };
+  }, [isConnected, onEvent, addMessagesToRoom, updateContactStatus]);
   return (
     <div className="w-full h-screen flex justify-between items-start">
       <ChatList />

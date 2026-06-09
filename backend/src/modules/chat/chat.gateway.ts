@@ -57,21 +57,21 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       name: 'mostafa',
       password: '1234',
       clientIds: [],
-      isOnline: true,
+      isOnline: false,
     });
 
     this.users.set('mohammad', {
       name: 'mohammad',
       password: '1234',
       clientIds: [],
-      isOnline: true,
+      isOnline: false,
     });
 
     this.users.set('ali', {
       name: 'ali',
       password: '1234',
       clientIds: [],
-      isOnline: true,
+      isOnline: false,
     });
 
     this.rooms.set('32cc3070-70da-4c32-81be-62f4ed20f9fb', {
@@ -108,12 +108,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       name: 'test-room',
       type: 'pv',
       users: [
-        { name: 'mostafa', password: '1234', clientIds: [], isOnline: true },
+        { name: 'mostafa', password: '1234', clientIds: [], isOnline: false },
         {
           name: 'mohammad',
           password: '1234',
           clientIds: [],
-          isOnline: true,
+          isOnline: false,
         },
       ],
     });
@@ -151,12 +151,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       name: 'test-room-2',
       type: 'pv',
       users: [
-        { name: 'mostafa', password: '1234', clientIds: [], isOnline: true },
+        { name: 'mostafa', password: '1234', clientIds: [], isOnline: false },
         {
           name: 'ali',
           password: '1234',
           clientIds: [],
-          isOnline: true,
+          isOnline: false,
         },
       ],
     });
@@ -180,12 +180,17 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const foundUser = users.find((user) => user.clientIds.includes(client.id));
 
     if (foundUser) {
-      const checkOnlineResult = foundUser?.clientIds.length <= 1 ? false : true;
+      const wasOnline = foundUser.isOnline;
+      const clientIds = foundUser?.clientIds.filter((cid) => cid !== client.id);
+      const isOnline = clientIds.length > 0;
       this.users.set(foundUser.name, {
         ...foundUser,
-        isOnline: checkOnlineResult,
-        clientIds: foundUser?.clientIds.filter((cid) => cid !== client.id),
+        isOnline,
+        clientIds,
       });
+      if (wasOnline && !isOnline) {
+        this.emitUserStatusToContacts(foundUser.name, 'offline');
+      }
     }
     await client.leave(client.id);
   }
@@ -211,19 +216,24 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.logger.verbose(
         `user is authorized by name: ${verifyUser.name} and client id: ${client.id}`,
       );
+      const wasOnline = user.isOnline;
       this.users.set(verifyUser.name, {
         ...user,
         isOnline: true,
-        clientIds: [...user.clientIds, client.id],
+        clientIds: Array.from(new Set([...user.clientIds, client.id])),
       });
-      const userRooms = this.getUserRooms(user);
+      const updatedUser = this.users.get(verifyUser.name) as UserDataInterface;
+      const userRooms = this.getUserRooms(updatedUser);
       client.emit('authentication_state', {
         success: true,
         data: {
           rooms: userRooms,
-          user,
+          user: updatedUser,
         },
       });
+      if (!wasOnline) {
+        this.emitUserStatusToContacts(verifyUser.name, 'online');
+      }
     } else {
       this.logger.verbose(`Client with id: [${client.id}] is Unauthorized!`);
       client.emit('authentication_state', { success: false, data: null });
@@ -247,21 +257,27 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return new NotFoundException('user with this name is not found!');
     if (foundUser.password !== payload.password)
       return new UnauthorizedException('password is not correct!');
+    const wasOnline = foundUser.isOnline;
     this.users.set(foundUser.name, {
       ...foundUser,
+      isOnline: true,
       clientIds: Array.from(
         new Set([...(foundUser?.clientIds || []), client.id]),
       ),
     });
+    const updatedUser = this.users.get(foundUser.name) as UserDataInterface;
     const token = this.generateToken(foundUser);
+    if (!wasOnline) {
+      this.emitUserStatusToContacts(foundUser.name, 'online');
+    }
     return {
       success: true,
       status: 201,
       message: 'Welcome!',
       data: {
-        rooms: this.getUserRooms(foundUser),
+        rooms: this.getUserRooms(updatedUser),
         auth: { token },
-        user: foundUser,
+        user: updatedUser,
       },
     };
   }
@@ -289,6 +305,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     };
     this.users.set(payload.name, userData);
     const token = this.generateToken(userData);
+    this.emitUserStatusToContacts(userData.name, 'online');
     return {
       success: true,
       status: 201,
@@ -397,9 +414,39 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   getUserRooms(targetUser: UserDataInterface) {
     const rooms: RoomInterface[] = Array.from(this.rooms.values());
-    return rooms.filter(
-      (room) => !!room.users.find((user) => user.name === targetUser.name),
-    );
+    return rooms
+      .filter(
+        (room) => !!room.users.find((user) => user.name === targetUser.name),
+      )
+      .map((room) => ({
+        ...room,
+        users: room.users.map((user) => this.users.get(user.name) || user),
+      }));
+  }
+
+  private emitUserStatusToContacts(
+    username: string,
+    status: 'online' | 'offline',
+  ) {
+    const userRooms = this.getUserRooms({ name: username } as UserDataInterface);
+    const contactNames = new Set<string>();
+
+    userRooms.forEach((room) => {
+      room.users.forEach((user) => {
+        if (user.name !== username) contactNames.add(user.name);
+      });
+    });
+
+    contactNames.forEach((contactName) => {
+      const contact = this.users.get(contactName);
+      if (!contact?.isOnline || !contact.clientIds.length) return;
+
+      contact.clientIds.forEach((cid) => {
+        this.server.to(cid).emit('user_status', {
+          data: { username, status, isOnline: status === 'online' },
+        });
+      });
+    });
   }
 
   generateToken(user: UserDataInterface) {

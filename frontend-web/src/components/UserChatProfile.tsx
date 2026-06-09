@@ -5,14 +5,14 @@ export default function UserChatProfile({
   userData,
   isOnline,
 }: {
-  userData: UserDataInterface;
+  userData?: UserDataInterface;
   isOnline: boolean;
 }) {
   const contactSplittedName = userData?.name?.split("") || ["د", "م"];
   const colorClass =
     colorClassnamesAndCharacterCategorized.find((item) =>
-      item.characters.includes(userData?.name[0].toLocaleLowerCase())
-    )?.className || colorClassnamesAndCharacterCategorized[0];
+      item.characters.includes(userData?.name[0]?.toLocaleLowerCase() || "")
+    )?.className || colorClassnamesAndCharacterCategorized[0].className;
 
   return (
     <div
